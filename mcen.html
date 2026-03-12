@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0f1e">
+<meta name="description" content="Montgomery Civic Emergency Network - Emergency communication for Montgomery, AL residents">
+<title>MCEN — Montgomery Civic Emergency Network</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ═══════════════════════════════════════════
+   DESIGN SYSTEM
+═══════════════════════════════════════════ */
+:root {
+  --bg-0: #060b18;
+  --bg-1: #0a1020;
+  --bg-2: #0f172a;
+  --bg-3: #1e2d45;
+  --bg-4: #243352;
+  --surface: #111827;
+  --surface-2: #1a2540;
+  --border: rgba(99,130,200,0.15);
+  --border-strong: rgba(99,130,200,0.3);
+  --text-primary: #e8edf8;
+  --text-secondary: #8fa3c8;
+  --text-muted: #4d6080;
+  --accent: #3b82f6;
+  --accent-glow: rgba(59,130,246,0.35);
+  --accent-dim: rgba(59,130,246,0.15);
+  --emergency: #ef4444;
+  --emergency-glow: rgba(239,68,68,0.4);
+  --emergency-dim: rgba(239,68,68,0.12);
+  --warn: #f59e0b;
+  --warn-dim: rgba(245,158,11,0.12);
+  --success: #10b981;
+  --success-dim: rgba(16,185,129,0.12);
+  --info: #06b6d4;
+  --purple: #8b5cf6;
+  --font-display: 'Syne', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+  --font-body: 'Inter', sans-serif;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --shadow-lg: 0 8px 48px rgba(0,0,0,0.6);
+  --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+}
+[data-theme="light"] {
+  --bg-0: #f0f4ff;
+  --bg-1: #e8edf8;
+  --bg-2: #dde4f5;
+  --bg-3: #ccd6f0;
+  --bg-4: #bbc7ea;
+  --surface: #ffffff;
+  --surface-2: #f0f4ff;
+  --border: rgba(59,82,160,0.15);
+  --border-strong: rgba(59,82,160,0.3);
+  --text-primary: #0f172a;
+  --text-secondary: #3b4f7c;
+  --text-muted: #7a91bf;
+  --accent-glow: rgba(59,130,246,0.2);
+  --accent-dim: rgba(59,130,246,0.08);
+  --emergency-dim: rgba(239,68,68,0.08);
+  --warn-dim: rgba(245,158,11,0.08);
+  --success-dim: rgba(16,185,129,0.08);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-body);background:var(--bg-0);color:var(--text-primary);min-height:100vh;overflow-x:hidden;line-height:1.6}
+a{color:var(--accent);text-decoration:none}
+button{cursor:pointer;border:none;outline:none;font-family:var(--font-body)}
+input,select,textarea{font-family:var(--font-body)}
+img{max-width:100%}
+::selection{background:var(--accent-dim);color:var(--accent)}
+
+/* ═══ SCROLLBAR ═══ */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg-1)}
+::-webkit-scrollbar-thumb{background:var(--bg-4);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* ═══ UTILITY ═══ */
+.hidden{display:none!important}
+.flex{display:flex}
+.flex-col{flex-direction:column}
+.items-center{align-items:center}
+.justify-between{justify-content:space-between}
+.justify-center{justify-content:center}
+.gap-1{gap:4px}.gap-2{gap:8px}.gap-3{gap:12px}.gap-4{gap:16px}.gap-6{gap:24px}
+.w-full{width:100%}
+.text-sm{font-size:0.8125rem}
+.text-xs{font-size:0.75rem}
+.font-mono{font-family:var(--font-mono)}
+.text-accent{color:var(--accent)}
+.text-emergency{color:var(--emergency)}
+.text-warn{color:var(--warn)}
+.text-success{color:var(--success)}
+.text-muted{color:var(--text-muted)}
+.text-secondary{color:var(--text-secondary)}
+.bold{font-weight:700}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ═══════════════════════════════════════════
+   PAGE ROUTER
+═══════════════════════════════════════════ */
+.page{display:none;width:100%;min-height:100vh;animation:fadeIn 0.3s ease}
+.page.active{display:flex;flex-direction:column}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ═══════════════════════════════════════════
+   LANDING PAGE
+═══════════════════════════════════════════ */
+#page-landing{
+  background:var(--bg-0);
+  position:relative;
+  overflow:hidden;
+}
+.landing-bg{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse 80% 60% at 50% -10%, rgba(59,130,246,0.18) 0%, transparent 70%),
+             radial-gradient(ellipse 40% 40% at 80% 80%, rgba(139,92,246,0.12) 0%, transparent 60%),
+             radial-gradient(ellipse 40% 40% at 10% 60%, rgba(239,68,68,0.08) 0%, transparent 60%);
+  pointer-events:none;
+}
+.landing-grid{
+  position:absolute;inset:0;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 20%,black 0%,transparent 80%);
+  pointer-events:none;opacity:0.5;
+}
+.landing-nav{
+  position:relative;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:20px 40px;
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(8px);
+}
+.mcen-logo{
+  display:flex;align-items:center;gap:12px;
+}
+.mcen-logo-mark{
+  width:40px;height:40px;
+  background:linear-gradient(135deg,var(--accent),var(--purple));
+  border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-size:0.75rem;font-weight:700;color:#fff;
+  letter-spacing:-0.5px;
+  box-shadow:0 0 24px var(--accent-glow);
+}
+.mcen-logo-text{
+  font-family:var(--font-display);font-weight:800;font-size:1.1rem;
+  letter-spacing:-0.5px;color:var(--text-primary);
+}
+.mcen-logo-text span{color:var(--accent)}
+.nav-actions{display:flex;align-items:center;gap:12px}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:8px 20px;border-radius:var(--radius);
+  font-size:0.875rem;font-weight:600;
+  transition:all var(--transition);
+  cursor:pointer;
+}
+.btn-ghost{
+  background:transparent;color:var(--text-secondary);border:1px solid var(--border);
+}
+.btn-ghost:hover{border-color:var(--border-strong);color:var(--text-primary);background:var(--surface)}
+.btn-primary{
+  background:var(--accent);color:#fff;border:1px solid var(--accent);
+  box-shadow:0 0 20px var(--accent-glow);
+}
+.btn-primary:hover{background:#2563eb;box-shadow:0 0 30px var(--accent-glow)}
+.btn-danger{
+  background:var(--emergency);color:#fff;border:1px solid var(--emergency);
+  box-shadow:0 0 20px var(--emergency-glow);
+}
+.btn-danger:hover{background:#dc2626;box-shadow:0 0 30px var(--emergency-glow)}
+.btn-outline{
+  background:transparent;color:var(--accent);border:1px solid var(--accent);
+}
+.btn-outline:hover{background:var(--accent-dim)}
+.btn-sm{padding:6px 14px;font-size:0.8125rem}
+.btn-lg{padding:14px 32px;font-size:1rem}
+.btn-icon{padding:8px;border-radius:8px;background:transparent;color:var(--text-secondary);border:1px solid var(--border)}
+.btn-icon:hover{color:var(--text-primary);border-color:var(--border-strong);background:var(--surface)}
+
+.hero{
+  position:relative;z-index:5;
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:80px 24px 60px;text-align:center;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--emergency-dim);border:1px solid rgba(239,68,68,0.3);
+  color:var(--emergency);border-radius:999px;
+  padding:6px 16px;font-size:0.8125rem;font-weight:600;
+  margin-bottom:32px;
+  animation:pulse-badge 2s infinite;
+}
+@keyframes pulse-badge{0%,100%{box-shadow:0 0 0 0 var(--emergency-glow)}50%{box-shadow:0 0 0 8px transparent}}
+.pulse-dot{width:8px;height:8px;background:var(--emergency);border-radius:50%;animation:pulse-dot 1.5s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+
+.hero h1{
+  font-family:var(--font-display);font-weight:800;
+  font-size:clamp(2.5rem,7vw,5rem);line-height:1.05;
+  letter-spacing:-2px;margin-bottom:24px;
+}
+.hero h1 .line-accent{
+  background:linear-gradient(90deg,var(--accent),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero h1 .line-emergency{
+  background:linear-gradient(90deg,var(--emergency),var(--warn));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-sub{
+  font-size:1.125rem;color:var(--text-secondary);max-width:560px;margin-bottom:48px;line-height:1.7;
+}
+.hero-actions{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:64px}
+.hero-stats{
+  display:flex;gap:48px;flex-wrap:wrap;justify-content:center;
+}
+.stat{text-align:center}
+.stat-num{font-family:var(--font-mono);font-size:1.75rem;font-weight:700;color:var(--text-primary)}
+.stat-label{font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+
+.features-section{
+  position:relative;z-index:5;
+  padding:80px 40px;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;
+  max-width:1200px;margin:0 auto;width:100%;
+}
+.feature-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:28px;
+  transition:all var(--transition);
+  position:relative;overflow:hidden;
+}
+.feature-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--accent),var(--purple));
+  opacity:0;transition:opacity var(--transition);
+}
+.feature-card:hover{border-color:var(--border-strong);transform:translateY(-2px);box-shadow:var(--shadow)}
+.feature-card:hover::before{opacity:1}
+.feature-icon{
+  width:48px;height:48px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;margin-bottom:16px;
+}
+.feature-title{font-family:var(--font-display);font-size:1.1rem;font-weight:700;margin-bottom:8px}
+.feature-desc{font-size:0.875rem;color:var(--text-secondary);line-height:1.6}
+
+.landing-footer{
+  position:relative;z-index:5;
+  text-align:center;padding:32px;
+  border-top:1px solid var(--border);
+  color:var(--text-muted);font-size:0.8125rem;
+}
+
+/* ═══════════════════════════════════════════
+   AUTH PAGES
+═══════════════════════════════════════════ */
+#page-login,#page-signup,#page-verify{
+  align-items:center;justify-content:center;
+  background:var(--bg-0);
+  padding:24px;
+}
+.auth-container{
+  width:100%;max-width:440px;
+}
+.auth-logo{
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+  margin-bottom:40px;text-align:center;
+}
+.auth-logo-mark{
+  width:60px;height:60px;
+  background:linear-gradient(135deg,var(--accent),var(--purple));
+  border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-size:1rem;font-weight:700;color:#fff;
+  box-shadow:0 0 32px var(--accent-glow);
+}
+.auth-title{font-family:var(--font-display);font-size:1.5rem;font-weight:800;letter-spacing:-0.5px}
+.auth-sub{color:var(--text-muted);font-size:0.875rem}
+
+.auth-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:32px;
+}
+.form-group{margin-bottom:20px}
+.form-label{display:block;font-size:0.8125rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px}
+.form-input{
+  width:100%;padding:12px 16px;
+  background:var(--bg-2);border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text-primary);
+  font-size:0.9375rem;transition:all var(--transition);
+}
+.form-input:focus{outline:none;border-color:var(--accent);background:var(--bg-1);box-shadow:0 0 0 3px var(--accent-dim)}
+.form-input::placeholder{color:var(--text-muted)}
+.form-input.error{border-color:var(--emergency)}
+.form-hint{font-size:0.75rem;color:var(--text-muted);margin-top:6px}
+.form-error{font-size:0.75rem;color:var(--emergency);margin-top:6px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+.auth-divider{display:flex;align-items:center;gap:12px;margin:20px 0}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.auth-divider span{font-size:0.75rem;color:var(--text-muted)}
+
+.auth-footer{text-align:center;margin-top:24px;font-size:0.875rem;color:var(--text-muted)}
+
+/* ═══ LOCATION VERIFY ═══ */
+.verify-steps{display:flex;gap:8px;margin-bottom:32px}
+.verify-step{
+  flex:1;height:4px;border-radius:2px;
+  background:var(--bg-3);transition:background 0.4s ease;
+}
+.verify-step.done{background:var(--success)}
+.verify-step.active{background:var(--accent)}
+.verify-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;text-align:center}
+.verify-icon{font-size:3rem;margin-bottom:16px}
+.verify-title{font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-bottom:8px}
+.verify-text{color:var(--text-secondary);font-size:0.9rem;margin-bottom:24px;line-height:1.6}
+.location-status{
+  background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;margin-bottom:24px;font-family:var(--font-mono);font-size:0.8125rem;
+  text-align:left;
+}
+.location-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.location-row:last-child{margin-bottom:0}
+.status-ok{color:var(--success)}
+.status-wait{color:var(--warn)}
+.status-fail{color:var(--emergency)}
+
+/* ═══════════════════════════════════════════
+   MAIN DASHBOARD LAYOUT
+═══════════════════════════════════════════ */
+#page-dashboard{flex-direction:row;height:100vh;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{
+  width:260px;min-width:260px;
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  height:100vh;overflow-y:auto;
+  transition:width var(--transition);
+}
+.sidebar-header{
+  padding:20px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;
+}
+.sidebar-logo{
+  width:32px;height:32px;
+  background:linear-gradient(135deg,var(--accent),var(--purple));
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-size:0.625rem;font-weight:700;color:#fff;
+  flex-shrink:0;
+}
+.sidebar-title{font-family:var(--font-display);font-weight:700;font-size:0.9rem;letter-spacing:-0.3px}
+.sidebar-subtitle{font-size:0.6875rem;color:var(--text-muted)}
+
+.sidebar-section{padding:16px 12px 8px}
+.sidebar-section-label{font-size:0.6875rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);padding:0 8px;margin-bottom:8px}
+
+.sidebar-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:var(--radius);
+  font-size:0.875rem;font-weight:500;color:var(--text-secondary);
+  cursor:pointer;transition:all var(--transition);
+  position:relative;
+  white-space:nowrap;
+}
+.sidebar-item:hover{background:var(--bg-3);color:var(--text-primary)}
+.sidebar-item.active{background:var(--accent-dim);color:var(--accent)}
+.sidebar-item-icon{width:20px;text-align:center;font-size:1rem;flex-shrink:0}
+.sidebar-badge{
+  margin-left:auto;background:var(--emergency);color:#fff;
+  font-size:0.625rem;font-weight:700;padding:2px 7px;border-radius:999px;min-width:18px;text-align:center;
+}
+.sidebar-badge.warn{background:var(--warn)}
+.sidebar-badge.info{background:var(--accent)}
+
+.sidebar-user{
+  margin-top:auto;padding:16px;border-top:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.user-avatar{
+  width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--purple));
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.8125rem;font-weight:700;color:#fff;flex-shrink:0;
+}
+.user-name{font-size:0.875rem;font-weight:600;line-height:1.2}
+.user-status{font-size:0.6875rem;color:var(--success);display:flex;align-items:center;gap:4px}
+.user-status::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--success)}
+
+/* MAIN CONTENT */
+.main-content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{
+  padding:16px 24px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--surface);flex-shrink:0;
+}
+.topbar-left{display:flex;align-items:center;gap:16px}
+.topbar-title{font-family:var(--font-display);font-size:1.1rem;font-weight:700}
+.topbar-desc{font-size:0.8125rem;color:var(--text-muted)}
+.topbar-right{display:flex;align-items:center;gap:10px}
+
+/* ═══ EMERGENCY BUTTON ═══ */
+.emergency-fab{
+  position:fixed;bottom:28px;right:28px;z-index:1000;
+  width:64px;height:64px;border-radius:50%;
+  background:var(--emergency);
+  border:3px solid rgba(255,255,255,0.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;
+  box-shadow:0 0 0 0 var(--emergency-glow),0 4px 24px rgba(0,0,0,0.4);
+  animation:emergency-pulse 2s infinite;
+  cursor:pointer;
+  transition:all var(--transition);
+}
+.emergency-fab:hover{transform:scale(1.1);box-shadow:0 0 0 8px rgba(239,68,68,0.2),0 8px 32px rgba(0,0,0,0.5)}
+@keyframes emergency-pulse{0%{box-shadow:0 0 0 0 var(--emergency-glow),0 4px 24px rgba(0,0,0,0.4)}70%{box-shadow:0 0 0 16px transparent,0 4px 24px rgba(0,0,0,0.4)}100%{box-shadow:0 0 0 0 transparent,0 4px 24px rgba(0,0,0,0.4)}}
+
+/* ═══ CONTENT PANELS ═══ */
+.content-panel{display:none;flex:1;overflow:hidden;flex-direction:column}
+.content-panel.active{display:flex}
+
+/* ═══ OVERVIEW PANEL ═══ */
+.overview-scroll{flex:1;overflow-y:auto;padding:24px}
+.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:20px;
+  transition:all var(--transition);
+}
+.stat-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.stat-card-icon{font-size:1.5rem;margin-bottom:12px}
+.stat-card-value{font-family:var(--font-mono);font-size:1.75rem;font-weight:700;margin-bottom:4px}
+.stat-card-label{font-size:0.8125rem;color:var(--text-muted)}
+.stat-card-change{font-size:0.75rem;margin-top:8px;display:flex;align-items:center;gap:4px}
+.stat-card-change.up{color:var(--success)}.stat-card-change.down{color:var(--emergency)}
+
+.alert-feed{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:24px}
+.feed-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.feed-title{font-family:var(--font-display);font-weight:700}
+.alert-item{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:12px 0;border-bottom:1px solid var(--border);
+}
+.alert-item:last-child{border-bottom:none;padding-bottom:0}
+.alert-dot{
+  width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:5px;
+}
+.alert-dot.emergency{background:var(--emergency);box-shadow:0 0 8px var(--emergency-glow)}
+.alert-dot.warn{background:var(--warn)}
+.alert-dot.info{background:var(--info)}
+.alert-dot.success{background:var(--success)}
+.alert-content{flex:1}
+.alert-title{font-size:0.875rem;font-weight:600;margin-bottom:2px}
+.alert-meta{font-size:0.75rem;color:var(--text-muted)}
+
+/* ═══ CHAT PANEL ═══ */
+.chat-layout{flex:1;display:flex;overflow:hidden}
+.channel-list{
+  width:200px;min-width:200px;border-right:1px solid var(--border);
+  overflow-y:auto;padding:12px 0;
+  background:var(--bg-1);
+}
+.channel-item{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 16px;cursor:pointer;
+  font-size:0.875rem;color:var(--text-secondary);
+  transition:all var(--transition);
+}
+.channel-item:hover{background:var(--bg-3);color:var(--text-primary)}
+.channel-item.active{background:var(--accent-dim);color:var(--accent)}
+.channel-hash{font-family:var(--font-mono);font-size:1rem;opacity:0.6}
+.channel-badge-dot{
+  margin-left:auto;width:8px;height:8px;border-radius:50%;
+  background:var(--emergency);flex-shrink:0;
+}
+
+.chat-main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.chat-messages{flex:1;overflow-y:auto;padding:20px}
+.message{
+  display:flex;gap:12px;margin-bottom:16px;
+  animation:msgIn 0.2s ease;
+}
+@keyframes msgIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.msg-avatar{
+  width:36px;height:36px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.75rem;font-weight:700;color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--purple));
+}
+.msg-content{flex:1}
+.msg-header{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.msg-author{font-size:0.9rem;font-weight:700}
+.msg-time{font-size:0.7rem;color:var(--text-muted);font-family:var(--font-mono)}
+.msg-text{font-size:0.9rem;line-height:1.6;color:var(--text-secondary)}
+.msg-emergency{
+  background:var(--emergency-dim);border:1px solid rgba(239,68,68,0.3);
+  border-radius:var(--radius);padding:12px 16px;
+  border-left:4px solid var(--emergency);
+}
+.msg-emergency .msg-text{color:var(--text-primary)}
+.msg-emergency-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--emergency);color:#fff;
+  font-size:0.6875rem;font-weight:700;letter-spacing:0.5px;
+  padding:3px 8px;border-radius:4px;margin-bottom:8px;
+}
+.msg-actions{display:none;gap:4px}
+.message:hover .msg-actions{display:flex}
+.msg-action-btn{
+  background:var(--bg-3);border:none;border-radius:6px;
+  padding:4px 8px;font-size:0.75rem;color:var(--text-muted);
+  cursor:pointer;transition:all var(--transition);
+}
+.msg-action-btn:hover{background:var(--bg-4);color:var(--text-primary)}
+.msg-action-btn.danger:hover{background:var(--emergency-dim);color:var(--emergency)}
+
+.chat-input-area{
+  padding:16px 20px;border-top:1px solid var(--border);
+  background:var(--surface);
+}
+.chat-input-wrap{
+  display:flex;align-items:flex-end;gap:12px;
+  background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:10px 16px;transition:border-color var(--transition);
+}
+.chat-input-wrap:focus-within{border-color:var(--accent)}
+.chat-input{
+  flex:1;background:none;border:none;color:var(--text-primary);
+  font-size:0.9375rem;resize:none;max-height:120px;
+  outline:none;line-height:1.5;
+}
+.chat-input::placeholder{color:var(--text-muted)}
+.chat-send-btn{
+  background:var(--accent);color:#fff;border:none;
+  border-radius:8px;padding:8px 16px;font-size:0.875rem;font-weight:600;
+  cursor:pointer;transition:all var(--transition);
+  flex-shrink:0;
+}
+.chat-send-btn:hover{background:#2563eb}
+
+/* ═══ ALERTS PANEL ═══ */
+.alerts-scroll{flex:1;overflow-y:auto;padding:24px}
+.alert-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:20px;margin-bottom:16px;
+  transition:all var(--transition);
+  position:relative;overflow:hidden;
+}
+.alert-card::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:4px;
+}
+.alert-card.emergency::before{background:var(--emergency)}
+.alert-card.warning::before{background:var(--warn)}
+.alert-card.info::before{background:var(--info)}
+.alert-card.success::before{background:var(--success)}
+.alert-card-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.alert-card-type{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:0.6875rem;font-weight:700;letter-spacing:0.5px;padding:4px 10px;border-radius:4px;
+  text-transform:uppercase;
+}
+.alert-card-type.emergency{background:var(--emergency-dim);color:var(--emergency)}
+.alert-card-type.warning{background:var(--warn-dim);color:var(--warn)}
+.alert-card-type.info{background:var(--accent-dim);color:var(--info)}
+.alert-card-type.success{background:var(--success-dim);color:var(--success)}
+.alert-card-time{font-size:0.75rem;color:var(--text-muted);font-family:var(--font-mono)}
+.alert-card-title{font-family:var(--font-display);font-size:1.1rem;font-weight:700;margin-bottom:8px}
+.alert-card-text{font-size:0.875rem;color:var(--text-secondary);line-height:1.6;margin-bottom:16px}
+.alert-card-footer{display:flex;align-items:center;justify-content:space-between}
+.alert-source{display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text-muted)}
+
+/* ═══ MAP PANEL ═══ */
+.map-layout{flex:1;display:flex;overflow:hidden}
+#map{flex:1;z-index:1}
+.map-sidebar{
+  width:300px;min-width:300px;border-left:1px solid var(--border);
+  overflow-y:auto;background:var(--surface);
+}
+.map-sidebar-header{padding:20px;border-bottom:1px solid var(--border)}
+.map-sidebar-title{font-family:var(--font-display);font-weight:700;margin-bottom:4px}
+.map-sidebar-sub{font-size:0.8125rem;color:var(--text-muted)}
+.map-filter{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border)}
+.filter-tag{
+  padding:5px 12px;border-radius:999px;font-size:0.75rem;font-weight:600;
+  background:var(--bg-2);color:var(--text-muted);border:1px solid var(--border);
+  cursor:pointer;transition:all var(--transition);
+}
+.filter-tag.active,.filter-tag:hover{background:var(--accent-dim);color:var(--accent);border-color:var(--accent)}
+.service-item{
+  display:flex;align-items:flex-start;gap:12px;
+  padding:16px;border-bottom:1px solid var(--border);
+  transition:background var(--transition);cursor:pointer;
+}
+.service-item:hover{background:var(--bg-2)}
+.service-icon{
+  width:40px;height:40px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;flex-shrink:0;
+}
+.service-icon.police{background:rgba(59,130,246,0.15)}
+.service-icon.fire{background:rgba(239,68,68,0.15)}
+.service-icon.hospital{background:rgba(16,185,129,0.15)}
+.service-icon.shelter{background:rgba(245,158,11,0.15)}
+.service-icon.urgent{background:rgba(139,92,246,0.15)}
+.service-name{font-size:0.875rem;font-weight:600;margin-bottom:2px}
+.service-addr{font-size:0.75rem;color:var(--text-muted);margin-bottom:6px}
+.service-actions{display:flex;gap:8px}
+.service-action{
+  padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:600;
+  background:var(--bg-2);color:var(--text-secondary);border:1px solid var(--border);
+  cursor:pointer;transition:all var(--transition);
+}
+.service-action:hover{border-color:var(--border-strong);color:var(--text-primary)}
+
+/* ═══ VOLUNTEER PANEL ═══ */
+.volunteer-scroll{flex:1;overflow-y:auto;padding:24px}
+.vol-header{display:flex;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.vol-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-bottom:24px}
+.vol-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:20px;
+  transition:all var(--transition);
+}
+.vol-card:hover{border-color:var(--border-strong);transform:translateY(-1px);box-shadow:var(--shadow)}
+.vol-card-header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.vol-avatar{
+  width:44px;height:44px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--purple));
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.875rem;font-weight:700;color:#fff;flex-shrink:0;
+}
+.vol-name{font-weight:700;margin-bottom:2px}
+.vol-type-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:0.6875rem;font-weight:600;padding:3px 8px;border-radius:4px;
+}
+.vol-skills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.vol-skill{
+  padding:3px 8px;border-radius:4px;font-size:0.6875rem;font-weight:600;
+  background:var(--bg-3);color:var(--text-secondary);
+}
+.vol-distance{font-size:0.75rem;color:var(--text-muted);display:flex;align-items:center;gap:4px}
+
+/* ═══ ADMIN PANEL ═══ */
+.admin-scroll{flex:1;overflow-y:auto;padding:24px}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px}
+.admin-panel-block{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.admin-panel-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.admin-panel-title{font-family:var(--font-display);font-weight:700}
+.admin-list{max-height:300px;overflow-y:auto}
+.admin-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;border-bottom:1px solid var(--border);
+  font-size:0.875rem;
+}
+.admin-row:last-child{border-bottom:none}
+.admin-row:hover{background:var(--bg-2)}
+.admin-actions{display:flex;gap:6px}
+.badge{
+  padding:3px 8px;border-radius:4px;font-size:0.6875rem;font-weight:700;
+  text-transform:uppercase;
+}
+.badge-emergency{background:var(--emergency-dim);color:var(--emergency)}
+.badge-warn{background:var(--warn-dim);color:var(--warn)}
+.badge-info{background:var(--accent-dim);color:var(--accent)}
+.badge-success{background:var(--success-dim);color:var(--success)}
+.badge-muted{background:var(--bg-3);color:var(--text-muted)}
+
+/* ═══ GEOFENCE WARNING ═══ */
+.geofence-warning{
+  position:fixed;top:0;left:0;right:0;z-index:2000;
+  background:var(--emergency);color:#fff;
+  padding:12px 24px;
+  display:none;align-items:center;justify-content:space-between;gap:16px;
+  font-size:0.875rem;font-weight:600;
+}
+.geofence-warning.show{display:flex}
+
+/* ═══ MODAL ═══ */
+.modal-overlay{
+  position:fixed;inset:0;z-index:1500;
+  background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;padding:24px;
+}
+.modal-overlay.show{display:flex}
+.modal{
+  background:var(--surface);border:1px solid var(--border-strong);
+  border-radius:var(--radius-lg);padding:32px;width:100%;max-width:480px;
+  box-shadow:var(--shadow-lg);animation:modalIn 0.25s ease;
+}
+@keyframes modalIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:none}}
+.modal-title{font-family:var(--font-display);font-size:1.25rem;font-weight:800;margin-bottom:8px}
+.modal-text{color:var(--text-secondary);font-size:0.9rem;margin-bottom:24px;line-height:1.6}
+.modal-actions{display:flex;gap:12px;justify-content:flex-end}
+.modal-emergency{border-color:rgba(239,68,68,0.5);border-top:3px solid var(--emergency)}
+.modal-emergency .modal-title{color:var(--emergency)}
+
+/* ═══ TOAST ═══ */
+.toast-container{position:fixed;bottom:100px;right:24px;z-index:2000;display:flex;flex-direction:column;gap:8px}
+.toast{
+  background:var(--surface);border:1px solid var(--border-strong);
+  border-radius:var(--radius);padding:12px 20px;
+  font-size:0.875rem;font-weight:500;
+  box-shadow:var(--shadow);min-width:260px;max-width:340px;
+  display:flex;align-items:center;gap:10px;
+  animation:toastIn 0.3s ease;
+}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+.toast.success{border-color:rgba(16,185,129,0.4);border-left:3px solid var(--success)}
+.toast.error{border-color:rgba(239,68,68,0.4);border-left:3px solid var(--emergency)}
+.toast.info{border-color:rgba(59,130,246,0.4);border-left:3px solid var(--accent)}
+.toast.warn{border-color:rgba(245,158,11,0.4);border-left:3px solid var(--warn)}
+
+/* ═══ BLOCKED PAGE ═══ */
+#page-blocked{
+  align-items:center;justify-content:center;
+  background:var(--bg-0);text-align:center;padding:24px;
+}
+.blocked-container{max-width:440px}
+.blocked-icon{font-size:4rem;margin-bottom:24px}
+.blocked-title{font-family:var(--font-display);font-size:2rem;font-weight:800;color:var(--emergency);margin-bottom:16px}
+.blocked-text{color:var(--text-secondary);font-size:0.9rem;line-height:1.6;margin-bottom:32px}
+.blocked-details{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:20px;margin-bottom:24px;font-family:var(--font-mono);font-size:0.8125rem;text-align:left;
+}
+.blocked-row{display:flex;justify-content:space-between;margin-bottom:8px;color:var(--text-secondary)}
+.blocked-row:last-child{margin-bottom:0}
+.blocked-row span:last-child{color:var(--emergency)}
+
+/* ═══ RESPONSIVE ═══ */
+@media(max-width:768px){
+  .sidebar{width:0;min-width:0;overflow:hidden;position:fixed;z-index:100;top:0;bottom:0;left:0}
+  .sidebar.open{width:260px;min-width:260px;box-shadow:var(--shadow-lg)}
+  .features-section{grid-template-columns:1fr;padding:40px 24px}
+  .landing-nav{padding:16px 24px}
+  .hero h1{font-size:2.2rem}
+  .hero-stats{gap:24px}
+  .admin-grid{grid-template-columns:1fr}
+  .map-sidebar{display:none}
+  .channel-list{width:56px;min-width:56px}
+  .channel-item span:not(.channel-hash){display:none}
+}
+
+/* ═══ LOADING SPINNER ═══ */
+.spinner{
+  width:24px;height:24px;border:2px solid var(--border);
+  border-top-color:var(--accent);border-radius:50%;
+  animation:spin 0.8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ═══ THEME TOGGLE ═══ */
+.theme-toggle{
+  width:36px;height:20px;background:var(--bg-4);border-radius:999px;
+  position:relative;cursor:pointer;border:1px solid var(--border);
+  transition:background var(--transition);
+}
+.theme-toggle::after{
+  content:'';position:absolute;top:2px;left:2px;
+  width:14px;height:14px;border-radius:50%;background:#fff;
+  transition:transform var(--transition);
+}
+[data-theme="light"] .theme-toggle{background:var(--accent)}
+[data-theme="light"] .theme-toggle::after{transform:translateX(16px)}
+
+/* ═══ PROGRESS BAR ═══ */
+.progress-bar{height:4px;background:var(--bg-3);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--purple));transition:width 0.5s ease}
+
+/* ═══ ZONE INDICATOR ═══ */
+.zone-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 12px;border-radius:999px;
+  background:var(--success-dim);border:1px solid rgba(16,185,129,0.3);
+  color:var(--success);font-size:0.75rem;font-weight:600;
+  font-family:var(--font-mono);
+}
+.zone-chip::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--success)}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+     GEOFENCE WARNING BANNER
+═══════════════════════════════════════ -->
+<div class="geofence-warning" id="geofenceWarning">
+  <span>⚠️ LOCATION ALERT: You appear to have left the Montgomery service area. Chat features are now restricted.</span>
+  <button class="btn btn-ghost btn-sm" onclick="dismissGeofence()">Dismiss</button>
+</div>
+
+<!-- ═══════════════════════════════════════
+     TOAST CONTAINER
+═══════════════════════════════════════ -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ═══════════════════════════════════════
+     EMERGENCY FAB
+═══════════════════════════════════════ -->
+<div class="emergency-fab hidden" id="emergencyFab" title="Send Emergency Alert" onclick="openEmergencyModal()">🆘</div>
+
+<!-- ═══════════════════════════════════════
+     EMERGENCY MODAL
+═══════════════════════════════════════ -->
+<div class="modal-overlay" id="emergencyModal">
+  <div class="modal modal-emergency">
+    <div style="font-size:2rem;margin-bottom:12px">🆘</div>
+    <div class="modal-title">Send Emergency Alert</div>
+    <div class="modal-text">This will broadcast a priority alert with your GPS location to all nearby MCEN users and emergency contacts. Only use in genuine emergencies.</div>
+    <div class="form-group">
+      <label class="form-label">Emergency Type</label>
+      <select class="form-input" id="emergencyType">
+        <option>Medical Emergency</option>
+        <option>Fire / Smoke</option>
+        <option>Criminal Activity</option>
+        <option>Natural Disaster</option>
+        <option>Missing Person</option>
+        <option>Utility Emergency</option>
+        <option>Other Emergency</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Brief Description</label>
+      <textarea class="form-input" rows="3" id="emergencyDesc" placeholder="Describe the situation..."></textarea>
+    </div>
+    <div class="location-status" style="margin-bottom:20px">
+      <div class="location-row"><span>📍 Your Location</span><span class="status-ok" id="eSosLocation">36.174°N, 86.767°W</span></div>
+      <div class="location-row"><span>📮 ZIP Code</span><span class="status-ok">36104 — Montgomery</span></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeEmergencyModal()">Cancel</button>
+      <button class="btn btn-danger btn-lg" onclick="sendEmergencyAlert()">🚨 SEND ALERT NOW</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     PAGE: LANDING
+═══════════════════════════════════════ -->
+<div class="page active" id="page-landing">
+  <div class="landing-bg"></div>
+  <div class="landing-grid"></div>
+  
+  <nav class="landing-nav">
+    <div class="mcen-logo">
+      <div class="mcen-logo-mark">MCEN</div>
+      <div>
+        <div class="mcen-logo-text"><span>MC</span>EN</div>
+        <div style="font-size:0.6rem;color:var(--text-muted);letter-spacing:0.5px">MONTGOMERY · ALABAMA</div>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode"></div>
+      <button class="btn btn-ghost btn-sm" onclick="navigate('page-login')">Sign In</button>
+      <button class="btn btn-primary btn-sm" onclick="navigate('page-signup')">Join Network</button>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <div class="hero-badge">
+      <div class="pulse-dot"></div>
+      LIVE — Montgomery Emergency Network Active
+    </div>
+    <h1>
+      When Every<br>
+      <span class="line-accent">Second</span> Counts,<br>
+      <span class="line-emergency">Community</span> Responds
+    </h1>
+    <p class="hero-sub">The Montgomery Civic Emergency Network connects residents, volunteers, and emergency services in real-time — ensuring no one faces a crisis alone.</p>
+    <div class="hero-actions">
+      <button class="btn btn-danger btn-lg" onclick="navigate('page-signup')">🚨 Join MCEN Now</button>
+      <button class="btn btn-outline btn-lg" onclick="navigate('page-login')">Sign In →</button>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">4,218</div><div class="stat-label">Registered Members</div></div>
+      <div class="stat"><div class="stat-num">847</div><div class="stat-label">Active Volunteers</div></div>
+      <div class="stat"><div class="stat-num">15</div><div class="stat-label">ZIP Codes Covered</div></div>
+      <div class="stat"><div class="stat-num">24/7</div><div class="stat-label">Live Monitoring</div></div>
+    </div>
+  </div>
+
+  <div class="features-section">
+    <div class="feature-card">
+      <div class="feature-icon" style="background:var(--emergency-dim);color:var(--emergency)">🚨</div>
+      <div class="feature-title">Emergency Alerts</div>
+      <div class="feature-desc">One-tap SOS broadcasts your GPS location to nearby users and emergency services instantly.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon" style="background:var(--accent-dim);color:var(--accent)">📡</div>
+      <div class="feature-title">Real-Time Chat</div>
+      <div class="feature-desc">Community channels for emergency coordination, volunteer requests, and local updates.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon" style="background:var(--success-dim);color:var(--success)">🗺️</div>
+      <div class="feature-title">Services Map</div>
+      <div class="feature-desc">Interactive map of hospitals, police, fire departments, and shelters with one-click calling.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon" style="background:var(--warn-dim);color:var(--warn)">🛡️</div>
+      <div class="feature-title">GPS Verified</div>
+      <div class="feature-desc">Multi-layer location verification ensures only Montgomery residents access the platform.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon" style="background:rgba(139,92,246,0.12);color:var(--purple)">🤝</div>
+      <div class="feature-title">Volunteer Network</div>
+      <div class="feature-desc">Connect with local volunteers for medical help, transportation, food, and shelter support.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon" style="background:var(--accent-dim);color:var(--info)">📻</div>
+      <div class="feature-title">Official Alerts</div>
+      <div class="feature-desc">Integrated with weather and city emergency systems for real-time public safety alerts.</div>
+    </div>
+  </div>
+
+  <footer class="landing-footer">
+    <p>© 2025 Montgomery Civic Emergency Network · Montgomery, Alabama · For residents of ZIP codes 36101–36117</p>
+    <p style="margin-top:8px">⚠️ This platform is restricted to verified Montgomery, AL residents only</p>
+  </footer>
+</div>
+
+<!-- ═══════════════════════════════════════
+     PAGE: SIGN UP
+═══════════════════════════════════════ -->
+<div class="page" id="page-signup">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(59,130,246,0.12),transparent);pointer-events:none"></div>
+  <div class="auth-container" style="position:relative;z-index:5;padding:40px 24px">
+    <div class="auth-logo">
+      <div class="auth-logo-mark">MCEN</div>
+      <div class="auth-title">Join the Network</div>
+      <div class="auth-sub">Create your MCEN account — Montgomery residents only</div>
+    </div>
+    <div class="auth-card">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">First Name</label>
+          <input class="form-input" type="text" id="signupFirst" placeholder="James">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Last Name</label>
+          <input class="form-input" type="text" id="signupLast" placeholder="Wilson">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input class="form-input" type="email" id="signupEmail" placeholder="james@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input class="form-input" type="tel" id="signupPhone" placeholder="(334) 555-0100">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-input" type="password" id="signupPass" placeholder="••••••••">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm Password</label>
+          <input class="form-input" type="password" id="signupConfirm" placeholder="••••••••">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Montgomery ZIP Code</label>
+        <select class="form-input" id="signupZip">
+          <option value="">Select your ZIP code</option>
+          <option>36101</option><option>36104</option><option>36105</option>
+          <option>36106</option><option>36107</option><option>36108</option>
+          <option>36109</option><option>36110</option><option>36111</option>
+          <option>36112</option><option>36113</option><option>36114</option>
+          <option>36115</option><option>36116</option><option>36117</option><option>36130</option>
+        </select>
+        <div class="form-hint">Only Montgomery, AL ZIP codes are accepted</div>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          <input type="checkbox" id="signupVol" style="margin-top:3px">
+          <span style="font-size:0.875rem;color:var(--text-secondary)">Register as a volunteer — help your community during emergencies</span>
+        </label>
+      </div>
+      <button class="btn btn-primary w-full" style="padding:14px" onclick="doSignup()">Create Account & Verify Location →</button>
+      <div class="auth-footer">Already a member? <a href="#" onclick="navigate('page-login')">Sign in</a></div>
+    </div>
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn btn-ghost btn-sm" onclick="navigate('page-landing')">← Back to Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     PAGE: LOGIN
+═══════════════════════════════════════ -->
+<div class="page" id="page-login">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(59,130,246,0.12),transparent);pointer-events:none"></div>
+  <div class="auth-container" style="position:relative;z-index:5;padding:80px 24px">
+    <div class="auth-logo">
+      <div class="auth-logo-mark">MCEN</div>
+      <div class="auth-title">Welcome Back</div>
+      <div class="auth-sub">Sign in to the Montgomery Emergency Network</div>
+    </div>
+    <div class="auth-card">
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input class="form-input" type="email" id="loginEmail" placeholder="your@email.com" value="demo@montgomery.gov">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" id="loginPass" placeholder="••••••••" value="Demo1234!">
+        <div class="form-hint" style="display:flex;justify-content:space-between">
+          <span>Minimum 8 characters, must include number and special character</span>
+          <a href="#" style="font-size:0.75rem">Forgot?</a>
+        </div>
+      </div>
+      <div class="location-status">
+        <div class="location-row"><span class="text-muted">📍 GPS Status</span><span id="loginGPS" class="status-wait">Checking...</span></div>
+        <div class="location-row"><span class="text-muted">🌐 IP Location</span><span id="loginIP" class="status-wait">Checking...</span></div>
+        <div class="location-row"><span class="text-muted">🔒 Service Area</span><span id="loginZone" class="status-wait">Verifying...</span></div>
+      </div>
+      <button class="btn btn-primary w-full" style="padding:14px" onclick="doLogin()">Sign In to MCEN</button>
+      <div class="auth-footer">New to MCEN? <a href="#" onclick="navigate('page-signup')">Create account</a></div>
+    </div>
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn btn-ghost btn-sm" onclick="navigate('page-landing')">← Back to Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     PAGE: VERIFY
+═══════════════════════════════════════ -->
+<div class="page" id="page-verify">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(59,130,246,0.1),transparent);pointer-events:none"></div>
+  <div class="auth-container" style="position:relative;z-index:5;padding:80px 24px">
+    <div class="auth-logo">
+      <div class="auth-logo-mark">MCEN</div>
+      <div class="auth-title">Verify Your Identity</div>
+      <div class="auth-sub">Complete 3-step verification to access the platform</div>
+    </div>
+    <div class="verify-steps">
+      <div class="verify-step done" id="vs1"></div>
+      <div class="verify-step active" id="vs2"></div>
+      <div class="verify-step" id="vs3"></div>
+    </div>
+    <div class="verify-card" id="verifyStep1">
+      <div class="verify-icon">📧</div>
+      <div class="verify-title">Email Verification</div>
+      <div class="verify-text">We sent a 6-digit code to <strong id="verifyEmailDisplay">demo@montgomery.gov</strong>. Enter it below.</div>
+      <div class="form-group">
+        <input class="form-input" type="text" id="emailOTP" placeholder="000000" maxlength="6" style="text-align:center;font-family:var(--font-mono);font-size:1.5rem;letter-spacing:8px">
+      </div>
+      <button class="btn btn-primary w-full" onclick="verifyEmail()">Verify Email</button>
+      <div style="margin-top:12px;font-size:0.8125rem;color:var(--text-muted);text-align:center">Demo: enter any 6 digits</div>
+    </div>
+    <div class="verify-card hidden" id="verifyStep2">
+      <div class="verify-icon">📱</div>
+      <div class="verify-title">Phone Verification</div>
+      <div class="verify-text">Enter the 6-digit OTP sent to your phone number ending in <strong>••••</strong></div>
+      <div class="form-group">
+        <input class="form-input" type="text" id="phoneOTP" placeholder="000000" maxlength="6" style="text-align:center;font-family:var(--font-mono);font-size:1.5rem;letter-spacing:8px">
+      </div>
+      <button class="btn btn-primary w-full" onclick="verifyPhone()">Verify Phone</button>
+      <div style="margin-top:12px;font-size:0.8125rem;color:var(--text-muted);text-align:center">Demo: enter any 6 digits</div>
+    </div>
+    <div class="verify-card hidden" id="verifyStep3">
+      <div class="verify-icon">📍</div>
+      <div class="verify-title">GPS Location Verification</div>
+      <div class="verify-text">We need to confirm you are physically located within Montgomery, Alabama. This is required for platform access.</div>
+      <div class="location-status">
+        <div class="location-row"><span>GPS Coordinates</span><span id="gpsCoords" class="status-wait">Requesting...</span></div>
+        <div class="location-row"><span>Detected ZIP Code</span><span id="gpsZip" class="status-wait">Calculating...</span></div>
+        <div class="location-row"><span>Service Area Match</span><span id="gpsMatch" class="status-wait">Pending...</span></div>
+        <div class="location-row"><span>IP Cross-check</span><span id="gpsIP" class="status-wait">Checking...</span></div>
+      </div>
+      <div class="progress-bar" style="margin-bottom:20px"><div class="progress-fill" id="gpsProgress" style="width:0%"></div></div>
+      <button class="btn btn-primary w-full" id="gpsBtn" onclick="verifyGPS()">🛰️ Confirm My Location</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     PAGE: BLOCKED
+═══════════════════════════════════════ -->
+<div class="page" id="page-blocked">
+  <div class="blocked-container">
+    <div class="blocked-icon">🚫</div>
+    <div class="blocked-title">Access Denied</div>
+    <div class="blocked-text">The Montgomery Civic Emergency Network is restricted to verified residents of Montgomery, Alabama. Your location does not match our service area.</div>
+    <div class="blocked-details">
+      <div class="blocked-row"><span>Your Detected Location</span><span id="blockedLoc">Outside Montgomery</span></div>
+      <div class="blocked-row"><span>Required ZIP Codes</span><span>36101–36117, 36130</span></div>
+      <div class="blocked-row"><span>Access Status</span><span>BLOCKED</span></div>
+      <div class="blocked-row"><span>Incident Logged</span><span id="blockedTime">—</span></div>
+    </div>
+    <p style="color:var(--text-muted);font-size:0.8125rem">This access attempt has been logged and reported to system administrators.</p>
+    <button class="btn btn-ghost" style="margin-top:24px" onclick="navigate('page-landing')">← Return to Home</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     PAGE: DASHBOARD
+═══════════════════════════════════════ -->
+<div class="page" id="page-dashboard">
+  
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">MCEN</div>
+      <div>
+        <div class="sidebar-title">Montgomery</div>
+        <div class="sidebar-subtitle">Emergency Network</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Navigation</div>
+      <div class="sidebar-item active" onclick="showPanel('overview');setActive(this)">
+        <span class="sidebar-item-icon">🏠</span>Overview
+      </div>
+      <div class="sidebar-item" onclick="showPanel('alerts');setActive(this)">
+        <span class="sidebar-item-icon">🔔</span>Alerts
+        <span class="sidebar-badge">3</span>
+      </div>
+      <div class="sidebar-item" onclick="showPanel('map');setActive(this)">
+        <span class="sidebar-item-icon">🗺️</span>Services Map
+      </div>
+      <div class="sidebar-item" onclick="showPanel('volunteers');setActive(this)">
+        <span class="sidebar-item-icon">🤝</span>Volunteers
+        <span class="sidebar-badge info">847</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Channels</div>
+      <div class="sidebar-item" onclick="showPanel('chat');setActiveChannel('community');setActive(this)">
+        <span class="sidebar-item-icon">#</span>Community Chat
+        <span class="sidebar-badge warn">12</span>
+      </div>
+      <div class="sidebar-item" onclick="showPanel('chat');setActiveChannel('emergency');setActive(this)">
+        <span class="sidebar-item-icon">#</span>Emergency Requests
+        <span class="sidebar-badge">2</span>
+      </div>
+      <div class="sidebar-item" onclick="showPanel('chat');setActiveChannel('official');setActive(this)">
+        <span class="sidebar-item-icon">#</span>Official Alerts
+      </div>
+      <div class="sidebar-item" onclick="showPanel('chat');setActiveChannel('lostandfound');setActive(this)">
+        <span class="sidebar-item-icon">#</span>Lost & Found
+      </div>
+      <div class="sidebar-item" onclick="showPanel('chat');setActiveChannel('volunteer');setActive(this)">
+        <span class="sidebar-item-icon">#</span>Volunteer Help
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Admin</div>
+      <div class="sidebar-item" onclick="showPanel('admin');setActive(this)" id="adminNavItem">
+        <span class="sidebar-item-icon">⚙️</span>Admin Dashboard
+        <span class="sidebar-badge">!</span>
+      </div>
+    </div>
+
+    <div class="sidebar-user">
+      <div class="user-avatar" id="sidebarAvatar">JW</div>
+      <div style="flex:1;min-width:0">
+        <div class="user-name truncate" id="sidebarName">James Wilson</div>
+        <div class="user-status">Active · <span class="zone-chip" style="padding:2px 8px;font-size:0.6rem">ZIP 36104</span></div>
+      </div>
+      <button class="btn-icon" onclick="doLogout()" title="Sign out" style="padding:6px;font-size:0.8rem">↩</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon" id="menuToggle" onclick="toggleSidebar()" style="display:none">☰</button>
+        <div>
+          <div class="topbar-title" id="panelTitle">Overview</div>
+          <div class="topbar-desc" id="panelDesc">Montgomery Civic Emergency Network Dashboard</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="zone-chip">📍 ZIP 36104 · Verified</div>
+        <div class="theme-toggle" onclick="toggleTheme()" title="Toggle theme"></div>
+        <button class="btn btn-danger btn-sm" onclick="openEmergencyModal()">🚨 SOS</button>
+      </div>
+    </div>
+
+    <!-- ═══ OVERVIEW ═══ -->
+    <div class="content-panel active" id="panel-overview">
+      <div class="overview-scroll">
+        <div style="margin-bottom:24px">
+          <div style="font-size:0.8125rem;color:var(--text-muted);font-family:var(--font-mono)" id="overviewTime">LAST UPDATED —</div>
+          <div style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;margin-top:4px">Welcome back, <span id="overviewName">James</span>. Stay safe.</div>
+        </div>
+
+        <div class="overview-grid">
+          <div class="stat-card" style="border-color:rgba(239,68,68,0.3)">
+            <div class="stat-card-icon">🚨</div>
+            <div class="stat-card-value" style="color:var(--emergency)">2</div>
+            <div class="stat-card-label">Active Emergencies</div>
+            <div class="stat-card-change up">↑ 1 in last hour</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-icon">👥</div>
+            <div class="stat-card-value">4,218</div>
+            <div class="stat-card-label">Network Members</div>
+            <div class="stat-card-change up">↑ 34 this week</div>
+          </div>
+          <div class="stat-card" style="border-color:rgba(16,185,129,0.2)">
+            <div class="stat-card-icon">🤝</div>
+            <div class="stat-card-value" style="color:var(--success)">847</div>
+            <div class="stat-card-label">Active Volunteers</div>
+            <div class="stat-card-change up">↑ 12 on duty</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-icon">💬</div>
+            <div class="stat-card-value">1,439</div>
+            <div class="stat-card-label">Messages Today</div>
+            <div class="stat-card-change up">↑ Active discussion</div>
+          </div>
+        </div>
+
+        <!-- Live Alert Feed -->
+        <div class="alert-feed">
+          <div class="feed-header">
+            <div class="feed-title">🔴 Live Alert Feed</div>
+            <button class="btn btn-ghost btn-sm" onclick="showPanel('alerts')">View All</button>
+          </div>
+          <div class="alert-item">
+            <div class="alert-dot emergency"></div>
+            <div class="alert-content">
+              <div class="alert-title">⚠️ Flash Flood Watch — Montgomery County</div>
+              <div class="alert-meta">National Weather Service · 14 min ago · Expires 10:00 PM</div>
+            </div>
+          </div>
+          <div class="alert-item">
+            <div class="alert-dot warn"></div>
+            <div class="alert-content">
+              <div class="alert-title">Road Closure — I-65 South at Exit 172</div>
+              <div class="alert-meta">ALDOT · 1 hr ago · Expected reopening 6:00 PM</div>
+            </div>
+          </div>
+          <div class="alert-item">
+            <div class="alert-dot info"></div>
+            <div class="alert-content">
+              <div class="alert-title">Power Restoration Update — ZIP 36106</div>
+              <div class="alert-meta">Alabama Power · 2 hrs ago · 94% service restored</div>
+            </div>
+          </div>
+          <div class="alert-item">
+            <div class="alert-dot success"></div>
+            <div class="alert-content">
+              <div class="alert-title">Missing Person Located Safely — Downtown</div>
+              <div class="alert-meta">MPD · 3 hrs ago · Community assistance credited</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+          <div class="feature-card" style="cursor:pointer" onclick="showPanel('chat');setActiveChannel('emergency')">
+            <div class="feature-icon" style="background:var(--emergency-dim);color:var(--emergency)">🆘</div>
+            <div class="feature-title">Request Help</div>
+            <div class="feature-desc">Post to the Emergency Requests channel for community assistance</div>
+          </div>
+          <div class="feature-card" style="cursor:pointer" onclick="showPanel('map')">
+            <div class="feature-icon" style="background:var(--success-dim);color:var(--success)">📍</div>
+            <div class="feature-title">Find Services</div>
+            <div class="feature-desc">Locate nearby hospitals, police, fire stations, and shelters</div>
+          </div>
+          <div class="feature-card" style="cursor:pointer" onclick="showPanel('volunteers')">
+            <div class="feature-icon" style="background:rgba(139,92,246,0.12);color:var(--purple)">🤝</div>
+            <div class="feature-title">Volunteer Now</div>
+            <div class="feature-desc">Register your skills and help your neighbors during this emergency</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ ALERTS ═══ -->
+    <div class="content-panel" id="panel-alerts">
+      <div class="alerts-scroll">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-family:var(--font-display);font-size:1.1rem;font-weight:700">Official Alerts & Warnings</div>
+            <div style="font-size:0.8125rem;color:var(--text-muted)">Public safety, weather, and emergency updates</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm">🔕 Mute</button>
+            <button class="btn btn-primary btn-sm" id="adminAlertBtn" onclick="broadcastAlert()">📢 Broadcast</button>
+          </div>
+        </div>
+
+        <div class="alert-card emergency">
+          <div class="alert-card-header">
+            <span class="alert-card-type emergency">🌊 Flash Flood Warning</span>
+            <span class="alert-card-time">14 MIN AGO</span>
+          </div>
+          <div class="alert-card-title">Flash Flood Watch in Effect — Montgomery County</div>
+          <div class="alert-card-text">A Flash Flood Watch is in effect for Montgomery County from 6:00 PM this evening through 10:00 PM. Residents in low-lying areas should be prepared to move to higher ground. Do not attempt to drive through flooded roadways.</div>
+          <div class="alert-card-footer">
+            <div class="alert-source">📡 National Weather Service · NWS Birmingham</div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm">Share</button>
+              <button class="btn btn-danger btn-sm" onclick="openEmergencyModal()">🆘 I'm Affected</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert-card warning">
+          <div class="alert-card-header">
+            <span class="alert-card-type warning">🚗 Traffic Alert</span>
+            <span class="alert-card-time">1 HR AGO</span>
+          </div>
+          <div class="alert-card-title">I-65 Southbound Closure at Exit 172</div>
+          <div class="alert-card-text">I-65 southbound is closed at Exit 172 (US-231/US-431) due to a multi-vehicle accident. ALDOT expects the road to reopen by 6:00 PM. Use US-231 as an alternate route.</div>
+          <div class="alert-card-footer">
+            <div class="alert-source">🛣️ ALDOT · Alabama DOT</div>
+            <button class="btn btn-ghost btn-sm" onclick="showPanel('map')">View Map →</button>
+          </div>
+        </div>
+
+        <div class="alert-card info">
+          <div class="alert-card-header">
+            <span class="alert-card-type info">⚡ Utility Update</span>
+            <span class="alert-card-time">2 HRS AGO</span>
+          </div>
+          <div class="alert-card-title">Power Restoration Progress — ZIP 36106</div>
+          <div class="alert-card-text">Alabama Power crews have restored service to 94% of affected customers in ZIP code 36106. Remaining outages are expected to be resolved by 8:00 PM. If power has not been restored, call 1-888-430-5032.</div>
+          <div class="alert-card-footer">
+            <div class="alert-source">⚡ Alabama Power</div>
+            <button class="btn btn-outline btn-sm">View Outage Map</button>
+          </div>
+        </div>
+
+        <div class="alert-card success">
+          <div class="alert-card-header">
+            <span class="alert-card-type success">✅ Resolved</span>
+            <span class="alert-card-time">3 HRS AGO</span>
+          </div>
+          <div class="alert-card-title">Missing Person Located — Downtown Montgomery</div>
+          <div class="alert-card-text">Robert T., 78, who was reported missing from the 500 block of Commerce Street, has been safely located at Baptist Medical Center South. Montgomery Police Department thanks community members who participated in the search.</div>
+          <div class="alert-card-footer">
+            <div class="alert-source">🚔 Montgomery Police Department</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CHAT ═══ -->
+    <div class="content-panel" id="panel-chat">
+      <div class="chat-layout">
+        <div class="channel-list">
+          <div style="padding:12px 16px 8px;font-size:0.6875rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted)">Channels</div>
+          <div class="channel-item active" id="ch-community" onclick="setActiveChannel('community')"><span class="channel-hash">#</span><span>Community</span><div class="channel-badge-dot" style="background:var(--warn)"></div></div>
+          <div class="channel-item" id="ch-emergency" onclick="setActiveChannel('emergency')"><span class="channel-hash">#</span><span>Emergency</span><div class="channel-badge-dot"></div></div>
+          <div class="channel-item" id="ch-official" onclick="setActiveChannel('official')"><span class="channel-hash">#</span><span>Official</span></div>
+          <div class="channel-item" id="ch-lostandfound" onclick="setActiveChannel('lostandfound')"><span class="channel-hash">#</span><span>Lost & Found</span></div>
+          <div class="channel-item" id="ch-volunteer" onclick="setActiveChannel('volunteer')"><span class="channel-hash">#</span><span>Volunteers</span></div>
+        </div>
+        <div class="chat-main">
+          <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--surface)">
+            <span style="font-family:var(--font-mono);font-size:1.1rem;color:var(--text-muted)">#</span>
+            <div>
+              <div style="font-weight:700;font-size:0.9375rem" id="activeChanTitle">community</div>
+              <div style="font-size:0.75rem;color:var(--text-muted)" id="activeChanDesc">General community discussion for Montgomery residents</div>
+            </div>
+            <div style="margin-left:auto;font-size:0.75rem;color:var(--text-muted)">🟢 <span id="onlineCount">248</span> online</div>
+          </div>
+          <div class="chat-messages" id="chatMessages"></div>
+          <div class="chat-input-area">
+            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px" id="channelStatus">✅ Sending to <strong>#community</strong></div>
+            <div class="chat-input-wrap">
+              <textarea class="chat-input" id="chatInput" placeholder="Message #community..." rows="1" onkeydown="handleChatKey(event)"></textarea>
+              <button class="chat-send-btn" onclick="sendChatMessage()">Send ↵</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ MAP ═══ -->
+    <div class="content-panel" id="panel-map">
+      <div class="map-layout">
+        <div id="map"></div>
+        <div class="map-sidebar">
+          <div class="map-sidebar-header">
+            <div class="map-sidebar-title">Emergency Services</div>
+            <div class="map-sidebar-sub">Click a service to locate on map</div>
+          </div>
+          <div class="map-filter">
+            <div class="filter-tag active" onclick="filterServices('all',this)">All</div>
+            <div class="filter-tag" onclick="filterServices('police',this)">Police</div>
+            <div class="filter-tag" onclick="filterServices('fire',this)">Fire</div>
+            <div class="filter-tag" onclick="filterServices('hospital',this)">Hospital</div>
+            <div class="filter-tag" onclick="filterServices('shelter',this)">Shelter</div>
+          </div>
+          <div id="serviceList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ VOLUNTEERS ═══ -->
+    <div class="content-panel" id="panel-volunteers">
+      <div class="volunteer-scroll">
+        <div class="vol-header">
+          <div>
+            <div style="font-family:var(--font-display);font-size:1.1rem;font-weight:700">Active Volunteer Network</div>
+            <div style="font-size:0.8125rem;color:var(--text-muted)">847 volunteers active · Montgomery, AL</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="registerVolunteer()">+ Register as Volunteer</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px">
+          <div class="stat-card" style="text-align:center">
+            <div style="font-size:1.5rem;margin-bottom:8px">🏥</div>
+            <div class="stat-card-value" style="font-size:1.5rem;color:var(--emergency)">124</div>
+            <div class="stat-card-label">Medical Help</div>
+          </div>
+          <div class="stat-card" style="text-align:center">
+            <div style="font-size:1.5rem;margin-bottom:8px">🚗</div>
+            <div class="stat-card-value" style="font-size:1.5rem;color:var(--accent)">312</div>
+            <div class="stat-card-label">Transportation</div>
+          </div>
+          <div class="stat-card" style="text-align:center">
+            <div style="font-size:1.5rem;margin-bottom:8px">🍱</div>
+            <div class="stat-card-value" style="font-size:1.5rem;color:var(--warn)">208</div>
+            <div class="stat-card-label">Food Distribution</div>
+          </div>
+          <div class="stat-card" style="text-align:center">
+            <div style="font-size:1.5rem;margin-bottom:8px">🏠</div>
+            <div class="stat-card-value" style="font-size:1.5rem;color:var(--success)">203</div>
+            <div class="stat-card-label">Shelter Support</div>
+          </div>
+        </div>
+
+        <div class="vol-grid" id="volunteerGrid"></div>
+      </div>
+    </div>
+
+    <!-- ═══ ADMIN ═══ -->
+    <div class="content-panel" id="panel-admin">
+      <div class="admin-scroll">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-family:var(--font-display);font-size:1.1rem;font-weight:700">Admin Dashboard</div>
+            <div style="font-size:0.8125rem;color:var(--text-muted)">System management and security monitoring</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-danger btn-sm" onclick="broadcastAlert()">📢 Broadcast Alert</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px">
+          <div class="stat-card"><div class="stat-card-icon">👥</div><div class="stat-card-value">4,218</div><div class="stat-card-label">Total Users</div></div>
+          <div class="stat-card"><div class="stat-card-icon">🚫</div><div class="stat-card-value" style="color:var(--emergency)">7</div><div class="stat-card-label">Banned Users</div></div>
+          <div class="stat-card"><div class="stat-card-icon">⚠️</div><div class="stat-card-value" style="color:var(--warn)">23</div><div class="stat-card-label">Reports Pending</div></div>
+          <div class="stat-card"><div class="stat-card-icon">🔒</div><div class="stat-card-value" style="color:var(--emergency)">4</div><div class="stat-card-label">Security Events</div></div>
+        </div>
+
+        <div class="admin-grid">
+          <!-- Reported Messages -->
+          <div class="admin-panel-block">
+            <div class="admin-panel-header">
+              <div class="admin-panel-title">⚠️ Reported Messages</div>
+              <span class="badge badge-warn">23</span>
+            </div>
+            <div class="admin-list" id="adminReports">
+              <div class="admin-row">
+                <div>
+                  <div style="font-size:0.875rem;font-weight:600">Suspected spam in #community</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">User: anon_user_882 · 12 min ago</div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn btn-ghost btn-sm" onclick="adminAction('delete','msg1')">Delete</button>
+                  <button class="btn btn-danger btn-sm" onclick="adminAction('ban','user882')">Ban</button>
+                </div>
+              </div>
+              <div class="admin-row">
+                <div>
+                  <div style="font-size:0.875rem;font-weight:600">False emergency alert posted</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">User: john_d442 · 34 min ago</div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn btn-ghost btn-sm" onclick="adminAction('delete','msg2')">Delete</button>
+                  <button class="btn btn-danger btn-sm" onclick="adminAction('ban','johnd442')">Ban</button>
+                </div>
+              </div>
+              <div class="admin-row">
+                <div>
+                  <div style="font-size:0.875rem;font-weight:600">Misinformation in #official</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">User: mary_w · 1 hr ago</div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn btn-ghost btn-sm" onclick="adminAction('delete','msg3')">Delete</button>
+                  <button class="btn btn-danger btn-sm" onclick="adminAction('warn','maryw')">Warn</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Security Events -->
+          <div class="admin-panel-block">
+            <div class="admin-panel-header">
+              <div class="admin-panel-title">🔒 Security Events</div>
+              <span class="badge badge-emergency">4</span>
+            </div>
+            <div class="admin-list">
+              <div class="admin-row">
+                <div>
+                  <div style="font-size:0.875rem;font-weight:600">⚠️ Geofence violation</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">User left service area · 2 hrs ago · 87.12.34.56</div>
+                </div>
+                <span class="badge badge-emergency">GEO</span>
+              </div>
+              <div class="admin-row">
+                <div>
+                  <div style="font-size:0.875rem;font-weight:600">🔑 Suspicious login attempt</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">5 failed attempts · 3 hrs ago · IP: 192.168.x.x</div>
+                </div>
+                <span class="badge badge-warn">AUTH</span>
+              </div>
+              <div class="admin-row">
+                <div>
+                  <div style="font-size:0.875rem;font-weight:600">🌐 IP mismatch blocked</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">Non-Montgomery IP · 4 hrs ago · Atlanta, GA</div>
+                </div>
+                <span class="badge badge-emergency">BLOCKED</span>
+              </div>
+              <div class="admin-row">
+                <div>
+                  <div style="font-size:0.875rem;font-weight:600">📧 Rate limit triggered</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">Spam detection · 5 hrs ago · 80 msgs/min</div>
+                </div>
+                <span class="badge badge-warn">RATE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Users -->
+          <div class="admin-panel-block">
+            <div class="admin-panel-header">
+              <div class="admin-panel-title">👥 Active Users</div>
+              <span class="badge badge-success">Online</span>
+            </div>
+            <div class="admin-list" id="adminUsers">
+              <div class="admin-row">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="user-avatar" style="width:28px;height:28px;font-size:0.6875rem">JW</div>
+                  <div>
+                    <div style="font-size:0.875rem;font-weight:600">James Wilson (YOU)</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted)">ZIP 36104 · Admin · Online</div>
+                  </div>
+                </div>
+                <span class="badge badge-info">ADMIN</span>
+              </div>
+              <div class="admin-row">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="user-avatar" style="width:28px;height:28px;font-size:0.6875rem;background:linear-gradient(135deg,var(--success),var(--info))">SM</div>
+                  <div>
+                    <div style="font-size:0.875rem;font-weight:600">Sarah Mitchell</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted)">ZIP 36106 · Volunteer · Online</div>
+                  </div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn btn-ghost btn-sm" onclick="adminAction('warn','sm')">Warn</button>
+                </div>
+              </div>
+              <div class="admin-row">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="user-avatar" style="width:28px;height:28px;font-size:0.6875rem;background:linear-gradient(135deg,var(--warn),var(--emergency))">MR</div>
+                  <div>
+                    <div style="font-size:0.875rem;font-weight:600">Marcus Reynolds</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted)">ZIP 36109 · Member · Online</div>
+                  </div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn btn-danger btn-sm" onclick="adminAction('ban','mr')">Ban</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Broadcast Alert -->
+          <div class="admin-panel-block">
+            <div class="admin-panel-header">
+              <div class="admin-panel-title">📢 Broadcast Alert</div>
+            </div>
+            <div style="padding:20px">
+              <div class="form-group">
+                <label class="form-label">Alert Type</label>
+                <select class="form-input" id="broadcastType">
+                  <option>Emergency</option><option>Warning</option><option>Info</option><option>Update</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Message</label>
+                <textarea class="form-input" rows="4" id="broadcastMsg" placeholder="Enter alert message for all Montgomery residents..."></textarea>
+              </div>
+              <button class="btn btn-danger w-full" onclick="sendBroadcast()">📢 Send to All Users</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EMERGENCY FAB for dashboard -->
+<div class="emergency-fab hidden" id="emergencyFab2" onclick="openEmergencyModal()">🆘</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════ */
+const APP = {
+  currentUser: null,
+  currentPage: 'page-landing',
+  currentPanel: 'overview',
+  currentChannel: 'community',
+  mapInstance: null,
+  mapInitialized: false,
+  verifyStep: 1,
+  theme: 'dark',
+  messages: {},
+  geofenceActive: false,
+};
+
+const MONTGOMERY_ZIPS = ['36101','36104','36105','36106','36107','36108','36109','36110','36111','36112','36113','36114','36115','36116','36117','36130'];
+
+const CHANNELS = {
+  community:    { title:'community', desc:'General community discussion for Montgomery residents', color:'var(--accent)' },
+  emergency:    { title:'emergency-requests', desc:'Post emergency requests and coordinate help', color:'var(--emergency)' },
+  official:     { title:'official-alerts', desc:'Official alerts from city and emergency services', color:'var(--warn)' },
+  lostandfound: { title:'lost-and-found', desc:'Report and locate missing persons, pets, and property', color:'var(--purple)' },
+  volunteer:    { title:'volunteer-help', desc:'Volunteer coordination and task assignments', color:'var(--success)' },
+};
+
+const SEED_MESSAGES = {
+  community: [
+    { author:'Sarah Mitchell', initials:'SM', time:'3:42 PM', text:'Checking in — is anyone near the Eastdale area experiencing power outages? Our block has been out since this morning.', type:'normal' },
+    { author:'Marcus Reynolds', initials:'MR', time:'3:45 PM', text:'Yes, same here on Chantilly Pkwy. Alabama Power says they\'re working on it — expected by 6 PM.', type:'normal' },
+    { author:'MCEN Admin', initials:'A', time:'3:48 PM', text:'⚡ Official Update: Alabama Power crews are actively restoring service in ZIP 36106. Estimated full restoration by 6:00 PM tonight.', type:'normal' },
+    { author:'Linda Torres', initials:'LT', time:'3:52 PM', text:'Anyone know if Vaughn Road is still flooded? Need to pick up my kids from school.', type:'normal' },
+    { author:'Officer Davis', initials:'OD', time:'3:55 PM', text:'Vaughn Road between Atlanta Hwy and Taylor Rd has standing water. Use Zelda Road as an alternate route. — Montgomery PD', type:'normal' },
+  ],
+  emergency: [
+    { author:'ALERT SYSTEM', initials:'⚠', time:'2:30 PM', text:'🚨 EMERGENCY REQUEST — User near ZIP 36105 reports elderly neighbor unresponsive. 911 already called. Community members nearby please assist. GPS: 32.347°N, 86.278°W', type:'emergency' },
+    { author:'James W.', initials:'JW', time:'2:33 PM', text:'I\'m 2 blocks away, heading over now. Medical training — EMT.', type:'normal' },
+    { author:'ALERT SYSTEM', initials:'✅', time:'3:15 PM', text:'✅ RESOLVED — Situation at ZIP 36105 addressed. EMS on scene. Thank you to all who responded.', type:'normal' },
+  ],
+  official: [
+    { author:'NWS Birmingham', initials:'NW', time:'4:00 PM', text:'🌊 FLASH FLOOD WATCH: Montgomery County 6:00 PM–10:00 PM. Heavy rainfall expected 2–4 inches. Avoid low-lying areas and never drive through flooded roads.', type:'emergency' },
+    { author:'Montgomery Mayor', initials:'MO', time:'3:30 PM', text:'City emergency management is monitoring the weather situation closely. Emergency shelters are open at Cramton Bowl Multiplex and Goodwyn Middle School.', type:'normal' },
+  ],
+  lostandfound: [
+    { author:'Patricia K.', initials:'PK', time:'1:00 PM', text:'🐕 MISSING DOG: Golden retriever named "Biscuit", lost near Oak Park neighborhood. Wearing red collar, very friendly. Please call 334-555-0182 if found.', type:'normal' },
+    { author:'Community Member', initials:'CM', time:'2:00 PM', text:'✅ UPDATE: Biscuit has been found and returned safely! Thank you MCEN community!', type:'normal' },
+  ],
+  volunteer: [
+    { author:'Coordinator Adams', initials:'CA', time:'10:00 AM', text:'🤝 VOLUNTEERS NEEDED: Cramton Bowl shelter needs 10 additional volunteers for meal distribution tonight 5–9 PM. Please respond here if available.', type:'normal' },
+    { author:'Sarah Mitchell', initials:'SM', time:'10:15 AM', text:'I\'m available! Can bring a vehicle for transport as well.', type:'normal' },
+    { author:'Marcus Reynolds', initials:'MR', time:'10:22 AM', text:'I\'ll be there too. Have first aid training if needed.', type:'normal' },
+  ],
+};
+
+const SERVICES = [
+  { type:'police', icon:'👮', name:'Montgomery Police HQ', addr:'320 N Ripley St, Montgomery', phone:'(334) 241-2651', lat:32.378, lng:-86.301 },
+  { type:'police', icon:'👮', name:'East Precinct Station', addr:'2619 Eastern Blvd, Montgomery', phone:'(334) 241-2651', lat:32.362, lng:-86.251 },
+  { type:'fire', icon:'🚒', name:'Station 1 — Downtown', addr:'125 Washington Ave, Montgomery', phone:'(334) 241-2810', lat:32.377, lng:-86.299 },
+  { type:'fire', icon:'🚒', name:'Station 6 — Eastdale', addr:'2840 Zelda Rd, Montgomery', phone:'(334) 241-2810', lat:32.354, lng:-86.243 },
+  { type:'hospital', icon:'🏥', name:'Baptist Medical Center South', addr:'2105 E South Blvd, Montgomery', phone:'(334) 288-2100', lat:32.330, lng:-86.247 },
+  { type:'hospital', icon:'🏥', name:'Jackson Hospital', addr:'1725 Pine St, Montgomery', phone:'(334) 293-8000', lat:32.361, lng:-86.295 },
+  { type:'hospital', icon:'🏥', name:'Baptist Medical Center East', addr:'400 Taylor Rd, Montgomery', phone:'(334) 277-8330', lat:32.363, lng:-86.221 },
+  { type:'shelter', icon:'🏠', name:'Cramton Bowl Multiplex', addr:'1 Hall St, Montgomery', phone:'(334) 241-4720', lat:32.374, lng:-86.299 },
+  { type:'shelter', icon:'🏠', name:'Goodwyn Middle School', addr:'3201 Vaughn Rd, Montgomery', phone:'(334) 241-2350', lat:32.363, lng:-86.264 },
+  { type:'urgent', icon:'⚕️', name:'FastMed Urgent Care', addr:'4705 Atlanta Hwy, Montgomery', phone:'(334) 273-0001', lat:32.369, lng:-86.264 },
+];
+
+const VOLUNTEERS = [
+  { name:'Sarah Mitchell', initials:'SM', type:'Medical Help', skills:['First Aid','CPR','Triage'], zip:'36106', dist:'0.8 mi', typeColor:'var(--emergency)' },
+  { name:'Marcus Reynolds', initials:'MR', type:'Transportation', skills:['SUV','Accessible Vehicle','Night Driving'], zip:'36109', dist:'1.2 mi', typeColor:'var(--accent)' },
+  { name:'Linda Torres', initials:'LT', type:'Food Distribution', skills:['Cooking','Logistics','Spanish'], zip:'36105', dist:'1.5 mi', typeColor:'var(--warn)' },
+  { name:'James Porter', initials:'JP', type:'Shelter Support', skills:['Construction','Generator','HVAC'], zip:'36107', dist:'2.1 mi', typeColor:'var(--success)' },
+  { name:'Dr. Angela Brown', initials:'AB', type:'Medical Help', skills:['ER Medicine','Trauma','Pharmacy'], zip:'36117', dist:'2.4 mi', typeColor:'var(--emergency)' },
+  { name:'Darnell Williams', initials:'DW', type:'Transportation', skills:['CDL Truck','Cargo','Route Planning'], zip:'36110', dist:'2.8 mi', typeColor:'var(--accent)' },
+  { name:'Patricia Kim', initials:'PK', type:'Food Distribution', skills:['Nutrition','Bulk Prep','Serving'], zip:'36104', dist:'3.0 mi', typeColor:'var(--warn)' },
+  { name:'Robert Davis', initials:'RD', type:'Shelter Support', skills:['Security','Logistics','Communication'], zip:'36116', dist:'3.5 mi', typeColor:'var(--success)' },
+];
+
+/* ═══════════════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════════════ */
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const target = document.getElementById(page);
+  if(target) target.classList.add('active');
+  APP.currentPage = page;
+  
+  if(page === 'page-dashboard') {
+    document.getElementById('emergencyFab').classList.remove('hidden');
+    document.getElementById('emergencyFab2').classList.add('hidden');
+    updateOverviewTime();
+    if(!APP.mapInitialized) { setTimeout(initMap, 100); }
+    renderVolunteers();
+    renderChatMessages(APP.currentChannel);
+    startGeofenceMonitor();
+    checkMenuToggle();
+  } else {
+    document.getElementById('emergencyFab').classList.remove('hidden');
+    document.getElementById('emergencyFab2').classList.add('hidden');
+    if(page !== 'page-dashboard') document.getElementById('emergencyFab').classList.add('hidden');
+  }
+  
+  if(page === 'page-login') simulateLoginCheck();
+}
+
+function showPanel(panel) {
+  document.querySelectorAll('.content-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+panel)?.classList.add('active');
+  APP.currentPanel = panel;
+  
+  const titles = {
+    overview: ['Overview','Montgomery Civic Emergency Network Dashboard'],
+    alerts: ['Alerts & Warnings','Official emergency and public safety alerts'],
+    chat: ['Community Chat','Real-time messaging for Montgomery residents'],
+    map: ['Services Map','Emergency services and resources near you'],
+    volunteers: ['Volunteer Network','Active volunteers ready to help'],
+    admin: ['Admin Dashboard','System management and security monitoring'],
+  };
+  const t = titles[panel] || ['MCEN',''];
+  document.getElementById('panelTitle').textContent = t[0];
+  document.getElementById('panelDesc').textContent = t[1];
+  
+  if(panel === 'map' && !APP.mapInitialized) { setTimeout(initMap, 100); }
+  if(panel === 'chat') renderChatMessages(APP.currentChannel);
+}
+
+function setActive(el) {
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════
+   THEME
+═══════════════════════════════════════════════════════ */
+function toggleTheme() {
+  APP.theme = APP.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', APP.theme);
+}
+
+/* ═══════════════════════════════════════════════════════
+   AUTH — SIGNUP
+═══════════════════════════════════════════════════════ */
+function doSignup() {
+  const first = document.getElementById('signupFirst').value.trim();
+  const last = document.getElementById('signupLast').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const phone = document.getElementById('signupPhone').value.trim();
+  const pass = document.getElementById('signupPass').value;
+  const confirm = document.getElementById('signupConfirm').value;
+  const zip = document.getElementById('signupZip').value;
+
+  if(!first || !last || !email || !phone || !pass || !zip) {
+    showToast('Please fill in all required fields', 'error'); return;
+  }
+  if(pass !== confirm) {
+    showToast('Passwords do not match', 'error'); return;
+  }
+  if(pass.length < 8) {
+    showToast('Password must be at least 8 characters', 'error'); return;
+  }
+  if(!MONTGOMERY_ZIPS.includes(zip)) {
+    showToast('ZIP code not in Montgomery service area', 'error'); return;
+  }
+
+  APP.currentUser = { name: first + ' ' + last, first, email, zip, initials: first[0]+last[0] };
+  document.getElementById('verifyEmailDisplay').textContent = email;
+  document.getElementById('sidebarName').textContent = first + ' ' + last;
+  document.getElementById('sidebarAvatar').textContent = first[0]+last[0];
+  document.getElementById('overviewName').textContent = first;
+
+  showToast('Account created! Complete verification to continue.', 'success');
+  navigate('page-verify');
+  resetVerify();
+}
+
+/* ═══════════════════════════════════════════════════════
+   AUTH — LOGIN
+═══════════════════════════════════════════════════════ */
+function simulateLoginCheck() {
+  const gps = document.getElementById('loginGPS');
+  const ip = document.getElementById('loginIP');
+  const zone = document.getElementById('loginZone');
+  if(!gps) return;
+
+  gps.textContent = 'Locating...'; gps.className = 'status-wait';
+  ip.textContent = 'Checking...'; ip.className = 'status-wait';
+  zone.textContent = 'Verifying...'; zone.className = 'status-wait';
+
+  setTimeout(() => { gps.textContent = '32.374°N, 86.299°W'; gps.className = 'status-ok'; }, 800);
+  setTimeout(() => { ip.textContent = 'Montgomery, AL (36104)'; ip.className = 'status-ok'; }, 1400);
+  setTimeout(() => { zone.textContent = '✓ Montgomery Service Area'; zone.className = 'status-ok'; }, 2000);
+}
+
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  if(!email || !pass) { showToast('Please enter your email and password', 'error'); return; }
+  if(pass.length < 6) { showToast('Invalid password', 'error'); return; }
+
+  const name = email.includes('@') ? email.split('@')[0] : email;
+  const fname = name.charAt(0).toUpperCase() + name.slice(1);
+
+  APP.currentUser = { name: fname + ' Wilson', first: fname, email, zip:'36104', initials: fname[0]+'W' };
+  document.getElementById('sidebarName').textContent = APP.currentUser.name;
+  document.getElementById('sidebarAvatar').textContent = APP.currentUser.initials;
+  document.getElementById('overviewName').textContent = APP.currentUser.first;
+
+  showToast('Welcome back, ' + fname + '! Location verified.', 'success');
+  setTimeout(() => navigate('page-dashboard'), 500);
+}
+
+/* ═══════════════════════════════════════════════════════
+   VERIFY FLOW
+═══════════════════════════════════════════════════════ */
+function resetVerify() {
+  APP.verifyStep = 1;
+  document.getElementById('verifyStep1').classList.remove('hidden');
+  document.getElementById('verifyStep2').classList.add('hidden');
+  document.getElementById('verifyStep3').classList.add('hidden');
+  document.getElementById('vs1').className = 'verify-step active';
+  document.getElementById('vs2').className = 'verify-step';
+  document.getElementById('vs3').className = 'verify-step';
+}
+
+function verifyEmail() {
+  const otp = document.getElementById('emailOTP').value;
+  if(otp.length < 6) { showToast('Enter 6-digit code', 'error'); return; }
+  document.getElementById('vs1').className = 'verify-step done';
+  document.getElementById('vs2').className = 'verify-step active';
+  document.getElementById('verifyStep1').classList.add('hidden');
+  document.getElementById('verifyStep2').classList.remove('hidden');
+  showToast('Email verified!', 'success');
+}
+
+function verifyPhone() {
+  const otp = document.getElementById('phoneOTP').value;
+  if(otp.length < 6) { showToast('Enter 6-digit OTP', 'error'); return; }
+  document.getElementById('vs2').className = 'verify-step done';
+  document.getElementById('vs3').className = 'verify-step active';
+  document.getElementById('verifyStep2').classList.add('hidden');
+  document.getElementById('verifyStep3').classList.remove('hidden');
+  showToast('Phone verified!', 'success');
+}
+
+function verifyGPS() {
+  const btn = document.getElementById('gpsBtn');
+  btn.disabled = true; btn.textContent = 'Acquiring GPS signal...';
+  
+  const coords = document.getElementById('gpsCoords');
+  const zip = document.getElementById('gpsZip');
+  const match = document.getElementById('gpsMatch');
+  const ip = document.getElementById('gpsIP');
+  const prog = document.getElementById('gpsProgress');
+
+  let progress = 0;
+  const interval = setInterval(() => {
+    progress += 12;
+    prog.style.width = Math.min(progress, 90) + '%';
+  }, 200);
+
+  if(navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        clearInterval(interval); prog.style.width = '100%';
+        simulateGPSSuccess(pos.coords.latitude, pos.coords.longitude, coords, zip, match, ip, btn);
+      },
+      () => {
+        clearInterval(interval); prog.style.width = '100%';
+        // Simulate Montgomery GPS for demo purposes
+        simulateGPSSuccess(32.374, -86.299, coords, zip, match, ip, btn);
+      },
+      { timeout:4000 }
+    );
+  } else {
+    clearInterval(interval); prog.style.width = '100%';
+    simulateGPSSuccess(32.374, -86.299, coords, zip, match, ip, btn);
+  }
+}
+
+function simulateGPSSuccess(lat, lng, coords, zip, match, ip, btn) {
+  setTimeout(() => {
+    coords.textContent = lat.toFixed(3)+'°N, '+Math.abs(lng).toFixed(3)+'°W';
+    coords.className = 'status-ok';
+  }, 200);
+  setTimeout(() => {
+    zip.textContent = '36104 — Downtown Montgomery';
+    zip.className = 'status-ok';
+  }, 600);
+  setTimeout(() => {
+    match.textContent = '✓ Within Montgomery Service Area';
+    match.className = 'status-ok';
+  }, 1000);
+  setTimeout(() => {
+    ip.textContent = '✓ Montgomery, AL (Consistent)';
+    ip.className = 'status-ok';
+  }, 1400);
+  setTimeout(() => {
+    btn.textContent = '✅ Location Verified — Launching Dashboard...';
+    showToast('Location verified! Welcome to MCEN.', 'success');
+    setTimeout(() => navigate('page-dashboard'), 1000);
+  }, 1800);
+}
+
+function doLogout() {
+  APP.currentUser = null;
+  showToast('Signed out successfully', 'info');
+  navigate('page-landing');
+  document.getElementById('emergencyFab').classList.add('hidden');
+}
+
+/* ═══════════════════════════════════════════════════════
+   CHAT
+═══════════════════════════════════════════════════════ */
+function setActiveChannel(ch) {
+  APP.currentChannel = ch;
+  document.querySelectorAll('.channel-item').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById('ch-'+ch);
+  if(el) el.classList.add('active');
+  
+  const chan = CHANNELS[ch] || CHANNELS.community;
+  document.getElementById('activeChanTitle').textContent = '#' + chan.title;
+  document.getElementById('activeChanDesc').textContent = chan.desc;
+  document.getElementById('chatInput').placeholder = 'Message #' + chan.title + '...';
+  document.getElementById('channelStatus').innerHTML = '✅ Sending to <strong>#' + chan.title + '</strong>';
+  
+  const counts = { community:248, emergency:34, official:12, lostandfound:56, volunteer:89 };
+  document.getElementById('onlineCount').textContent = counts[ch] || 100;
+  
+  renderChatMessages(ch);
+}
+
+function renderChatMessages(ch) {
+  const container = document.getElementById('chatMessages');
+  if(!container) return;
+  const msgs = (SEED_MESSAGES[ch] || []).concat(APP.messages[ch] || []);
+  
+  container.innerHTML = msgs.map(m => {
+    const isEmerg = m.type === 'emergency';
+    const avatarBg = isEmerg ? 'background:linear-gradient(135deg,var(--emergency),#b91c1c)' : 
+                     'background:linear-gradient(135deg,var(--accent),var(--purple))';
+    return `
+      <div class="message">
+        <div class="msg-avatar" style="${avatarBg}">${m.initials}</div>
+        <div class="msg-content">
+          <div class="msg-header">
+            <span class="msg-author">${m.author}</span>
+            <span class="msg-time">${m.time}</span>
+            <div class="msg-actions">
+              <button class="msg-action-btn">✏️</button>
+              <button class="msg-action-btn">🚩</button>
+              <button class="msg-action-btn danger">🗑️</button>
+            </div>
+          </div>
+          ${isEmerg ? '<div class="msg-emergency-badge">🚨 EMERGENCY</div>' : ''}
+          <div class="msg-text ${isEmerg ? 'msg-emergency' : ''}">${m.text}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  container.scrollTop = container.scrollHeight;
+}
+
+function handleChatKey(e) {
+  if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChatMessage(); }
+}
+
+function sendChatMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if(!text) return;
+  
+  const user = APP.currentUser || { name:'James Wilson', initials:'JW' };
+  const now = new Date();
+  const time = now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  
+  if(!APP.messages[APP.currentChannel]) APP.messages[APP.currentChannel] = [];
+  APP.messages[APP.currentChannel].push({ author:user.name, initials:user.initials, time, text, type:'normal' });
+  
+  input.value = '';
+  renderChatMessages(APP.currentChannel);
+  
+  // Simulate reply in community channel
+  if(APP.currentChannel === 'community') {
+    setTimeout(() => {
+      APP.messages[APP.currentChannel].push({
+        author:'MCEN Bot', initials:'M', time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),
+        text:'Thanks for the update! Your location has been logged (ZIP 36104). Stay safe, Montgomery.',
+        type:'normal'
+      });
+      renderChatMessages(APP.currentChannel);
+    }, 2000);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   EMERGENCY
+═══════════════════════════════════════════════════════ */
+function openEmergencyModal() {
+  if(navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      document.getElementById('eSosLocation').textContent = pos.coords.latitude.toFixed(3)+'°N, '+Math.abs(pos.coords.longitude).toFixed(3)+'°W';
+    }, () => {});
+  }
+  document.getElementById('emergencyModal').classList.add('show');
+}
+function closeEmergencyModal() {
+  document.getElementById('emergencyModal').classList.remove('show');
+}
+function sendEmergencyAlert() {
+  const type = document.getElementById('emergencyType').value;
+  const desc = document.getElementById('emergencyDesc').value || 'No additional details.';
+  closeEmergencyModal();
+  showToast('🚨 Emergency alert sent! Help is being dispatched.', 'error');
+  
+  // Add to emergency channel
+  const user = APP.currentUser || { name:'James Wilson', initials:'JW' };
+  const now = new Date();
+  const time = now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  if(!APP.messages['emergency']) APP.messages['emergency'] = [];
+  APP.messages['emergency'].push({
+    author: user.name, initials: user.initials, time,
+    text: `🚨 ${type.toUpperCase()} — ${desc} GPS: 32.374°N, 86.299°W · ZIP 36104`,
+    type: 'emergency'
+  });
+  if(APP.currentPanel === 'chat' && APP.currentChannel === 'emergency') {
+    renderChatMessages('emergency');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   MAP
+═══════════════════════════════════════════════════════ */
+function initMap() {
+  if(APP.mapInitialized || !document.getElementById('map')) return;
+  APP.mapInitialized = true;
+  
+  const map = L.map('map', { center:[32.366,-86.280], zoom:12, zoomControl:true });
+  APP.mapInstance = map;
+  
+  // Dark tile layer
+  const tileUrl = APP.theme === 'dark'
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+    
+  L.tileLayer(tileUrl, { attribution:'© OpenStreetMap © CARTO', maxZoom:19 }).addTo(map);
+  
+  // Service markers
+  const icons = { police:'👮', fire:'🚒', hospital:'🏥', shelter:'🏠', urgent:'⚕️' };
+  const colors = { police:'#3b82f6', fire:'#ef4444', hospital:'#10b981', shelter:'#f59e0b', urgent:'#8b5cf6' };
+  
+  SERVICES.forEach(s => {
+    const icon = L.divIcon({
+      html:`<div style="background:${colors[s.type]};border:2px solid white;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:0.875rem;box-shadow:0 2px 8px rgba(0,0,0,0.3)">${icons[s.type]}</div>`,
+      iconSize:[32,32], iconAnchor:[16,16], className:''
+    });
+    const marker = L.marker([s.lat,s.lng], {icon}).addTo(map);
+    marker.bindPopup(`
+      <div style="font-family:var(--font-body);min-width:200px">
+        <div style="font-weight:700;margin-bottom:4px">${s.icon} ${s.name}</div>
+        <div style="color:#666;font-size:0.8rem;margin-bottom:8px">${s.addr}</div>
+        <a href="tel:${s.phone}" style="color:${colors[s.type]};font-weight:600">${s.phone}</a>
+      </div>
+    `);
+  });
+  
+  // User location
+  if(navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      const userIcon = L.divIcon({
+        html:`<div style="background:var(--accent,#3b82f6);border:3px solid white;border-radius:50%;width:20px;height:20px;box-shadow:0 0 0 4px rgba(59,130,246,0.3)"></div>`,
+        iconSize:[20,20],iconAnchor:[10,10],className:''
+      });
+      L.marker([pos.coords.latitude,pos.coords.longitude],{icon:userIcon}).addTo(map).bindPopup('📍 Your Location');
+    }, () => {});
+  }
+  
+  renderServiceList('all');
+  setTimeout(() => map.invalidateSize(), 200);
+}
+
+function renderServiceList(filter) {
+  const list = document.getElementById('serviceList');
+  if(!list) return;
+  const filtered = filter === 'all' ? SERVICES : SERVICES.filter(s => s.type === filter);
+  const colors = { police:'#3b82f6', fire:'#ef4444', hospital:'#10b981', shelter:'#f59e0b', urgent:'#8b5cf6' };
+  
+  list.innerHTML = filtered.map(s => `
+    <div class="service-item" onclick="flyToService(${s.lat},${s.lng})">
+      <div class="service-icon ${s.type}" style="color:${colors[s.type]}">${s.icon}</div>
+      <div style="flex:1">
+        <div class="service-name">${s.name}</div>
+        <div class="service-addr">${s.addr}</div>
+        <div class="service-actions">
+          <a href="tel:${s.phone}" class="service-action" onclick="event.stopPropagation()">📞 Call</a>
+          <a href="https://maps.google.com/?q=${s.lat},${s.lng}" target="_blank" class="service-action" onclick="event.stopPropagation()">🗺️ Navigate</a>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function flyToService(lat, lng) {
+  if(APP.mapInstance) {
+    APP.mapInstance.flyTo([lat,lng], 15, {duration:1});
+  }
+}
+
+function filterServices(type, el) {
+  document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderServiceList(type);
+}
+
+/* ═══════════════════════════════════════════════════════
+   VOLUNTEERS
+═══════════════════════════════════════════════════════ */
+function renderVolunteers() {
+  const grid = document.getElementById('volunteerGrid');
+  if(!grid) return;
+  const vols = VOLUNTEERS.concat(APP._extraVols || []);
+  grid.innerHTML = vols.map(v => `
+    <div class="vol-card">
+      <div class="vol-card-header">
+        <div class="vol-avatar">${v.initials}</div>
+        <div>
+          <div class="vol-name">${v.name}</div>
+          <div class="vol-type-badge" style="background:rgba(0,0,0,0.2);color:${v.typeColor}">${v.type}</div>
+        </div>
+      </div>
+      <div class="vol-skills">${v.skills.map(s => `<span class="vol-skill">${s}</span>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="vol-distance">📍 ~${v.dist} · ZIP ${v.zip}</div>
+        <button class="btn btn-outline btn-sm" onclick="showToast('Request sent to ${v.name}','success')">Contact</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function registerVolunteer() {
+  const user = APP.currentUser || { name:'James Wilson', initials:'JW', zip:'36104' };
+  if(!APP._extraVols) APP._extraVols = [];
+  const types = ['Medical Help','Transportation','Food Distribution','Shelter Support'];
+  const type = types[Math.floor(Math.random()*types.length)];
+  const colors = { 'Medical Help':'var(--emergency)', 'Transportation':'var(--accent)', 'Food Distribution':'var(--warn)', 'Shelter Support':'var(--success)' };
+  APP._extraVols.push({ name:user.name + ' (You)', initials:user.initials, type, skills:['Available Now'], zip:user.zip||'36104', dist:'0.0 mi', typeColor:colors[type] });
+  renderVolunteers();
+  showToast('Registered as volunteer: ' + type, 'success');
+}
+
+/* ═══════════════════════════════════════════════════════
+   ADMIN
+═══════════════════════════════════════════════════════ */
+function adminAction(action, target) {
+  const msgs = { delete:'Message deleted and flagged in audit log', ban:'User account suspended and blocked', warn:'Warning sent to user account' };
+  showToast(msgs[action] || 'Action completed', action === 'ban' ? 'error' : 'warn');
+}
+
+function broadcastAlert() { showPanel('admin'); setActive(document.getElementById('adminNavItem')); document.getElementById('broadcastMsg')?.focus(); }
+
+function sendBroadcast() {
+  const type = document.getElementById('broadcastType').value;
+  const msg = document.getElementById('broadcastMsg').value.trim();
+  if(!msg) { showToast('Please enter an alert message', 'error'); return; }
+  showToast('📢 Alert broadcast to all 4,218 MCEN users', 'success');
+  document.getElementById('broadcastMsg').value = '';
+  
+  // Add to official channel
+  const now = new Date();
+  if(!APP.messages['official']) APP.messages['official'] = [];
+  APP.messages['official'].push({
+    author:'MCEN Admin', initials:'A', time:now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),
+    text:`📢 ADMIN BROADCAST [${type.toUpperCase()}]: ${msg}`,
+    type: type === 'Emergency' ? 'emergency' : 'normal'
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   GEOFENCE MONITOR
+═══════════════════════════════════════════════════════ */
+function startGeofenceMonitor() {
+  if(APP.geofenceActive) return;
+  APP.geofenceActive = true;
+  // In a real app, this would use watchPosition with real boundary checking
+  // For demo, we just set up the framework
+  if(navigator.geolocation) {
+    navigator.geolocation.watchPosition(
+      pos => { checkGeofence(pos.coords.latitude, pos.coords.longitude); },
+      () => {},
+      { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }
+    );
+  }
+}
+
+function checkGeofence(lat, lng) {
+  // Montgomery bounds: roughly 32.28–32.45°N, 86.14–86.40°W
+  const inMontgomery = lat >= 32.28 && lat <= 32.45 && lng >= -86.40 && lng <= -86.14;
+  const warning = document.getElementById('geofenceWarning');
+  if(!inMontgomery && warning) {
+    warning.classList.add('show');
+    // Log security event
+  }
+}
+
+function dismissGeofence() {
+  document.getElementById('geofenceWarning')?.classList.remove('show');
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOAST SYSTEM
+═══════════════════════════════════════════════════════ */
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  const icons = { success:'✅', error:'🚨', warn:'⚠️', info:'ℹ️' };
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${message}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateX(20px)'; toast.style.transition = '0.3s'; setTimeout(() => toast.remove(), 300); }, 3500);
+}
+
+/* ═══════════════════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════════════════ */
+function updateOverviewTime() {
+  const el = document.getElementById('overviewTime');
+  if(el) el.textContent = 'LAST UPDATED — ' + new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+function checkMenuToggle() {
+  const btn = document.getElementById('menuToggle');
+  if(window.innerWidth <= 768 && btn) btn.style.display = 'flex';
+}
+
+// Auto-update time every 30s
+setInterval(() => { if(APP.currentPanel === 'overview') updateOverviewTime(); }, 30000);
+
+// Simulate live activity
+setInterval(() => {
+  if(APP.currentPage === 'page-dashboard' && APP.currentPanel === 'chat') {
+    const activeMsg = ['🟢 New member joined from ZIP 36107', '📡 Location verified — 32.368°N, 86.261°W'];
+    // silent background activity
+  }
+}, 15000);
+
+// Resize handler
+window.addEventListener('resize', checkMenuToggle);
+
+// Init login check on load if on login page
+document.addEventListener('DOMContentLoaded', () => {
+  if(APP.currentPage === 'page-login') simulateLoginCheck();
+});
+</script>
+</body>
+</html>
